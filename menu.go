@@ -85,9 +85,15 @@ type menuItem struct {
 // before every draw so the list always reflects reality.
 func buildMenu(b *Bluez) (Adapter, []menuItem) {
 	a, _ := b.Adapter()
-	var items []menuItem
+	items := deviceMenuItems(b, b.Devices())
+	return a, append(items, globalMenuItems(b, a)...)
+}
 
-	for _, dev := range b.Devices() {
+// deviceMenuItems gives each known device the one action that makes sense for
+// it, plus Forget for anything already paired.
+func deviceMenuItems(b *Bluez, devices []Device) []menuItem {
+	var items []menuItem
+	for _, dev := range devices {
 		d := dev
 		name := d.DisplayName()
 		switch {
@@ -123,7 +129,10 @@ func buildMenu(b *Bluez) (Adapter, []menuItem) {
 			})
 		}
 	}
+	return items
+}
 
+func globalMenuItems(b *Bluez, a Adapter) []menuItem {
 	powerDetail := "currently off"
 	if a.Powered {
 		powerDetail = "currently on"
@@ -132,9 +141,8 @@ func buildMenu(b *Bluez) (Adapter, []menuItem) {
 	if a.Discoverable {
 		discDetail = "this computer is visible"
 	}
-
-	items = append(items,
-		menuItem{
+	return []menuItem{
+		{
 			label:    "Scan for devices",
 			detail:   "15 seconds, finds anything in range",
 			okNotice: "scan finished",
@@ -145,21 +153,20 @@ func buildMenu(b *Bluez) (Adapter, []menuItem) {
 				return b.Refresh()
 			},
 		},
-		menuItem{
+		{
 			label:    "Turn bluetooth on or off",
 			detail:   powerDetail,
 			okNotice: "power toggled",
 			action:   func() error { return b.SetPowered(context.Background(), !a.Powered) },
 		},
-		menuItem{
+		{
 			label:    "Make this computer discoverable",
 			detail:   discDetail,
 			okNotice: "discoverable toggled",
 			action:   func() error { return b.SetDiscoverable(context.Background(), !a.Discoverable) },
 		},
-		menuItem{label: "Quit", detail: "or press q"},
-	)
-	return a, items
+		{label: "Quit", detail: "or press q"},
+	}
 }
 
 func runMenu() error {
