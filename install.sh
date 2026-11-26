@@ -49,13 +49,33 @@ info ""
 
 installed=0
 
-URL="https://github.com/$REPO/releases/latest/download/${BIN}_linux_${ARCH}.tar.gz"
+# "releases/latest" is a redirect served from a CDN edge, which keeps handing
+# out the previous release for a while after a new one is published. Asking the
+# API for the tag and downloading from that tag gets the current build.
+latest_tag() {
+  json=$(curl -fsSL --max-time 30 "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null) || return 0
+  printf '%s' "$json" | grep -o '"tag_name":[[:space:]]*"[^"]*"' | head -n 1 |
+    sed 's/.*"\([^"]*\)"$/\1/'
+}
+
+TAG=$(latest_tag)
+if [ -n "$TAG" ]; then
+  info "Latest release: $TAG"
+  URL="https://github.com/$REPO/releases/download/$TAG/${BIN}_linux_${ARCH}.tar.gz"
+else
+  URL="https://github.com/$REPO/releases/latest/download/${BIN}_linux_${ARCH}.tar.gz"
+fi
+
 info "Downloading $URL"
 if curl -fsSL --max-time 120 -o "$TMPDIR/pkg.tar.gz" "$URL"; then
   if tar -xzf "$TMPDIR/pkg.tar.gz" -C "$TMPDIR" 2>/dev/null; then
-    if [ -f "$TMPDIR/$BIN" ]; then
+    # A tarball for the wrong architecture or a truncated download is worse than
+    # no install, so the binary has to run before it replaces anything.
+    if [ -f "$TMPDIR/$BIN" ] && "$TMPDIR/$BIN" version >/dev/null 2>&1; then
       install -m 0755 "$TMPDIR/$BIN" "$BINDIR/$BIN"
       installed=1
+    else
+      info "The downloaded binary does not run on this machine, falling back to source."
     fi
   fi
 else
