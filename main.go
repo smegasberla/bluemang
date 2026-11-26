@@ -488,6 +488,13 @@ func parseIndex(s string) (int, error) {
 	return strconv.Atoi(s)
 }
 
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return strconv.Itoa(n) + " " + many
+}
+
 func normaliseMAC(s string) string {
 	s = strings.ToUpper(strings.TrimSpace(s))
 	s = strings.ReplaceAll(s, "-", ":")

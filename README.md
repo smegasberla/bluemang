@@ -93,6 +93,10 @@ bluemang forget 2                       # unpair; it must be paired again later
 When the name matches more than one device, bluemang lists the candidates and
 asks you to use the MAC instead of guessing.
 
+Numbers stay put: the list you just saw is remembered, so `bluemang connect 2`
+still means the device that was second, even if connecting something else moved
+it up the list in the meantime.
+
 ## Manage
 
 ```sh
@@ -167,7 +171,8 @@ make install    # ~/.local/bin/bluemang
 ```
 
 Layout: `bluez.go` is the BlueZ D-Bus layer, `render.go` the tables and colours,
-`main.go` the commands, `menu.go` the interactive picker.
+`main.go` the commands, `menu.go` the interactive picker, `order.go` the
+remembered numbering.
 
 ## License
 

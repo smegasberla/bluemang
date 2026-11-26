@@ -75,12 +75,14 @@ func (d Device) DisplayName() string {
 func (d Device) Kind() string {
 	icon := strings.TrimPrefix(d.Icon, "audio-")
 	switch {
-	case icon == "":
+	case d.Icon == "":
 		return "device"
 	case strings.Contains(icon, "headset"), strings.Contains(icon, "headphone"):
 		return "headphones"
-	case strings.Contains(icon, "speaker"):
+	case icon == "card", strings.Contains(icon, "speaker"):
 		return "speaker"
+	case strings.Contains(icon, "video-display"), strings.Contains(icon, "video"):
+		return "tv"
 	case strings.Contains(icon, "phone"):
 		return "phone"
 	case strings.Contains(icon, "computer"):
@@ -89,7 +91,7 @@ func (d Device) Kind() string {
 		return "mouse"
 	case strings.Contains(icon, "keyboard"):
 		return "keyboard"
-	case strings.Contains(icon, "input-gaming"), strings.Contains(icon, "gamepad"):
+	case strings.Contains(icon, "gaming"), strings.Contains(icon, "gamepad"):
 		return "gamepad"
 	case strings.Contains(icon, "watch"):
 		return "watch"
@@ -259,8 +261,11 @@ func (b *Bluez) Resolve(query string, pool []Device) (Device, error) {
 		return Device{}, errors.New("which device? give a name, a number from the list, or a MAC address")
 	}
 	if n, err := parseIndex(q); err == nil {
+		if d, ok := deviceAtIndex(n, pool); ok {
+			return d, nil
+		}
 		if n < 1 || n > len(pool) {
-			return Device{}, fmt.Errorf("no device number %d, the list has %d entries", n, len(pool))
+			return Device{}, fmt.Errorf("no device number %d, the list has %s", n, plural(len(pool), "entry", "entries"))
 		}
 		return pool[n-1], nil
 	}

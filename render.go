@@ -179,6 +179,8 @@ func printDevices(devices []Device, numbered bool) {
 	headers := []string{"", "name", "address", "type", "status"}
 	if !numbered {
 		headers = headers[1:]
+	} else {
+		saveNumbering(devices)
 	}
 	fmt.Print(renderTable(headers, deviceRows(devices, numbered)))
 }

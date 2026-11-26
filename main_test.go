@@ -30,6 +30,7 @@ func TestNormaliseMAC(t *testing.T) {
 }
 
 func TestResolveByIndex(t *testing.T) {
+	withTempCache(t)
 	b := &Bluez{}
 	pool := sample()
 	d, err := b.Resolve("1", pool)
@@ -48,6 +49,7 @@ func TestResolveByIndex(t *testing.T) {
 }
 
 func TestResolveByMAC(t *testing.T) {
+	withTempCache(t)
 	b := &Bluez{}
 	pool := sample()
 
@@ -69,6 +71,7 @@ func TestResolveByMAC(t *testing.T) {
 }
 
 func TestResolveByName(t *testing.T) {
+	withTempCache(t)
 	b := &Bluez{}
 	pool := sample()
 
@@ -90,6 +93,7 @@ func TestResolveByName(t *testing.T) {
 }
 
 func TestResolveAmbiguous(t *testing.T) {
+	withTempCache(t)
 	b := &Bluez{}
 	_, err := b.Resolve("sony", sample())
 	if err == nil {
@@ -104,6 +108,7 @@ func TestResolveAmbiguous(t *testing.T) {
 }
 
 func TestResolveMissing(t *testing.T) {
+	withTempCache(t)
 	b := &Bluez{}
 	if _, err := b.Resolve("nintendo", sample()); err == nil {
 		t.Fatal("expected not found error")
