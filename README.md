@@ -74,6 +74,7 @@ polkit approval: accept the desktop prompt, or run the command with `sudo`.
 bluemang                    # controller + paired devices
 bluemang list               # paired devices, numbered
 bluemang list --all         # everything BlueZ knows about
+bluemang known              # everything ever seen, even out of range
 bluemang scan               # look for devices in range for 15s
 bluemang scan 30            # ...for 30s
 bluemang info headphones    # full details on one device
@@ -111,6 +112,27 @@ bluemang power on
 bluemang discoverable on        # let other devices find this computer
 bluemang discoverable off
 ```
+
+## Remembered devices
+
+BlueZ drops a device as soon as it stops advertising if it was never paired, so
+the earbuds you scanned at breakfast are invisible by lunchtime and every command
+makes you scan again. `bluemang` remembers what it sees.
+
+```sh
+bluemang known                  # everything ever seen, numbered, with when
+bluemang known rm 1             # drop one (number, name or MAC)
+bluemang known --clear          # start over
+```
+
+Every `scan` and `list` adds to this, and the file lives in
+`~/.local/state/bluemang/known-devices.json` (honours `$XDG_STATE_HOME`), so it
+survives a reboot and `rm -rf ~/.cache`.
+
+The numbers in `bluemang known` work everywhere: `bluemang fix 1` means the row
+printed as 1. If the device is not in range when a command needs it, `fix` and
+`connect` look for it for a few seconds before giving up, which is what makes
+`bluemang fix soundcore` work straight after coming home without any scanning.
 
 ## Interactive menu
 
@@ -172,6 +194,9 @@ next step; that one asks for confirmation because the pairing is lost.
 | `power on\|off` | radio on or off |
 | `discoverable on\|off` | visible to other devices |
 | `fix` / `repair` / `reset` | reconnect and reset the audio side |
+| `known` / `saved` | devices seen before, numbered |
+| `known rm <device>` | forget one remembered device |
+| `known --clear` | forget all of them |
 | `menu` / `ui` | interactive picker |
 | `help` | the full list |
 

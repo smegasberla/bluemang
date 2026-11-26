@@ -23,9 +23,10 @@ type pactlSink struct {
 }
 
 type pactlCard struct {
-	Name       string            `json:"name"`
-	Profiles   map[string]any    `json:"profiles"`
-	Properties map[string]string `json:"properties"`
+	Name          string            `json:"name"`
+	Profiles      map[string]any    `json:"profiles"`
+	Properties    map[string]string `json:"properties"`
+	ActiveProfile string            `json:"active_profile"`
 }
 
 func (c pactlCard) address() string {
@@ -128,6 +129,43 @@ func loadCards() ([]pactlCard, error) {
 	return parseCards(out)
 }
 
+// waitForCard gives the audio server a moment to build the card for a device
+// that has just connected. PipeWire creates it a fraction of a second later than
+// BlueZ reports the connection, and acting before it exists does nothing.
+func waitForCard(address string, timeout time.Duration) (pactlCard, bool) {
+	deadline := time.Now().Add(timeout)
+	for {
+		if cards, err := loadCards(); err == nil {
+			if card, ok := cardForAddress(cards, address); ok {
+				return card, true
+			}
+		}
+		if time.Now().After(deadline) {
+			return pactlCard{}, false
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+}
+
+// waitForSink is the same idea for the playback node, which appears once the card
+// has a profile that carries audio.
+func waitForSink(address string, timeout time.Duration) (pactlSink, bool) {
+	deadline := time.Now().Add(timeout)
+	for {
+		if out, err := runPactl("-f", "json", "list", "sinks"); err == nil {
+			if sinks, err := parseSinks(out); err == nil {
+				if sink, ok := sinkForAddress(sinks, address); ok {
+					return sink, true
+				}
+			}
+		}
+		if time.Now().After(deadline) {
+			return pactlSink{}, false
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+}
+
 // repairAudioCard takes the card off its current profile and puts it back on the
 // best one. It is called while the device is disconnected, which is the only
 // moment the profile switch is guaranteed to take effect.
@@ -192,11 +230,31 @@ func fixDevice(b *Bluez, d Device) error {
 	}
 	fixed, _ := b.Resolve(d.Address, b.Devices())
 
+	// The card is built a moment after BlueZ reports the connection, so the
+	// profile is asserted again now that it exists. WirePlumber autoswitches to
+	// a headset profile whenever something opens the microphone, and that 8 kHz
+	// mono profile is the one that sounds broken, so it is corrected here.
+	if card, ok := waitForCard(d.Address, 6*time.Second); ok {
+		want := pickProfile(card)
+		if want != "" && card.ActiveProfile != want {
+			if profile, err := repairAudioCard(d.Address); err == nil && profile != "" {
+				fmt.Printf("\n%s\n", paint(dim, "the audio server had it on "+card.ActiveProfile+", switched it to "+profile))
+			}
+		}
+	} else {
+		fmt.Printf("\n%s\n", paint(yellow, "the audio server never built a card for it. "+
+			"Check 'bluetoothctl info "+d.Address+"' and try again."))
+	}
+
 	// The card only exists once the device is back, so routing happens last.
-	if sink, err := routeAudio(d.Address); err == nil && sink != "" {
-		fmt.Printf("\nSound now goes to %s.\n", emph(sink))
-	} else if err != nil {
-		fmt.Printf("\n%s\n", paint(yellow, "could not make it the default output: "+err.Error()))
+	if _, ok := waitForSink(d.Address, 6*time.Second); ok {
+		if sink, err := routeAudio(d.Address); err != nil {
+			fmt.Printf("\n%s\n", paint(yellow, "could not make it the default output: "+err.Error()))
+		} else if sink != "" {
+			fmt.Printf("\nSound now goes to %s.\n", emph(sink))
+		}
+	} else {
+		fmt.Printf("\n%s\n", paint(yellow, "it has no audio output yet, so nothing to route"))
 	}
 
 	fmt.Printf("\n%s\n", paint(green, "Fixed."))
@@ -222,10 +280,22 @@ func runFix(args []string) error {
 	}
 	d, err := b.Resolve(positional[0], b.Devices())
 	if err != nil {
-		return err
+		// Falling back to the remembered list is the whole point: the earbuds
+		// are usually out of range and BlueZ has already dropped them.
+		k, ok := knownForResolve(positional[0])
+		if !ok {
+			return err
+		}
+		d = k
 	}
 	if !d.Paired && !d.Bonded {
 		return fmt.Errorf("%s is not paired yet, run 'bluemang pair %s' first", emph(d.DisplayName()), d.Address)
 	}
-	return fixDevice(b, d)
+	// A remembered device has no D-Bus path, so it has to be found again before
+	// anything can be connected to it.
+	present, err := ensurePresent(b, d)
+	if err != nil {
+		return err
+	}
+	return fixDevice(b, present)
 }

@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-const version = "1.3.0"
+const version = "1.4.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -66,6 +66,8 @@ func dispatch(cmd string, args []string) error {
 		return runInfo(args)
 	case "fix", "repair", "reset":
 		return runFix(args)
+	case "known", "remembered", "saved":
+		return runKnown(args)
 	case "power":
 		return runPower(args)
 	case "discoverable", "pairing":
@@ -101,6 +103,13 @@ func printHelp() {
 	fmt.Printf("%s\n", paint(bold, "When sound stops working"))
 	fmt.Println("  bluemang fix <device>           re-pair the audio side and reconnect")
 	fmt.Println(paint(dim, "                                  the one to try when earbuds connect but play nothing"))
+	fmt.Println(paint(dim, "                                  works on remembered devices, no rescan needed"))
+	fmt.Println()
+	fmt.Printf("%s\n", paint(bold, "Remembered devices"))
+	fmt.Println("  bluemang known                  everything ever seen, with when it was last seen")
+	fmt.Println("  bluemang known rm <device>      drop one from that list")
+	fmt.Println("  bluemang known --clear          drop all of them")
+	fmt.Println(paint(dim, "                                  scans and lists fill this in automatically"))
 	fmt.Println()
 	fmt.Printf("%s\n", paint(bold, "Manage"))
 	fmt.Println("  bluemang trust <device>         auto reconnect without asking")
@@ -119,9 +128,10 @@ func printHelp() {
 	fmt.Println(paint(dim, "    a number from the last list    bluemang connect 2"))
 	fmt.Println(paint(dim, "    part of the name               bluemang connect headphones"))
 	fmt.Println(paint(dim, "    a MAC or part of it            bluemang connect A4:C1"))
+	fmt.Println(paint(dim, "    a remembered device            bluemang fix soundcore (no rescan needed)"))
 	fmt.Println()
 	fmt.Printf("%s\n", paint(bold, "Short names"))
-	fmt.Println(paint(dim, "  ls=list  rm=forget  on=connect  off=disconnect  ui=menu"))
+	fmt.Println(paint(dim, "  ls=list  rm=forget  on=connect  off=disconnect  ui=menu  known=saved"))
 }
 
 func mustBlueZ() (*Bluez, error) {
@@ -165,7 +175,9 @@ func runList(args []string) error {
 	defer b.Close()
 
 	showAll := hasFlag(args, "--all", "-a", "all")
-	devices := b.Devices()
+	live := b.Devices()
+	_ = remember(live)
+	devices := live
 	if !showAll {
 		devices = b.PairedDevices()
 	}
@@ -217,6 +229,9 @@ func runScan(args []string) error {
 		return err
 	}
 	devices := b.Devices()
+	// Everything seen once is remembered, so "fix" and "list" still work after
+	// BlueZ has dropped the device again.
+	_ = remember(devices)
 	if len(devices) == 0 {
 		fmt.Println("Nothing found. Make sure the device is switched on and in pairing mode.")
 		return nil
@@ -236,6 +251,12 @@ func runConnect(args []string) error {
 		if !d.Paired && !d.Bonded {
 			return fmt.Errorf("%s is not paired yet, use 'bluemang pair %s'", emph(d.DisplayName()), d.Address)
 		}
+		// A device remembered from an earlier scan has no D-Bus object yet.
+		present, err := ensurePresent(b, d)
+		if err != nil {
+			return err
+		}
+		d = present
 		fmt.Printf("Connecting to %s...", emph(d.DisplayName()))
 		if err := b.Connect(context.Background(), d); err != nil {
 			return err
@@ -310,6 +331,10 @@ func confirmOrCancel(question string) error {
 func runForget(args []string) error {
 	skipPrompt := hasFlag(args, "--yes", "-y", "yes")
 	return withDevice(args, "forget", func(b *Bluez, d Device) error {
+		if d.Path == "" {
+			return fmt.Errorf("%s is not paired and not in range, so there is nothing to unpair. "+
+				"Run 'bluemang known rm %s' to drop it from the remembered list", emph(d.DisplayName()), d.Address)
+		}
 		if !d.Paired && !d.Bonded {
 			return fmt.Errorf("%s is not paired, so there is nothing to forget", emph(d.DisplayName()))
 		}
@@ -330,6 +355,9 @@ func runForget(args []string) error {
 
 func runTrust(args []string, trusted bool) error {
 	return withDevice(args, "trust", func(b *Bluez, d Device) error {
+		if err := requirePresent(d); err != nil {
+			return err
+		}
 		if err := b.SetTrusted(context.Background(), d, trusted); err != nil {
 			return err
 		}
@@ -344,6 +372,9 @@ func runTrust(args []string, trusted bool) error {
 
 func runBlock(args []string, blocked bool) error {
 	return withDevice(args, "block", func(b *Bluez, d Device) error {
+		if err := requirePresent(d); err != nil {
+			return err
+		}
 		if err := b.SetBlocked(context.Background(), d, blocked); err != nil {
 			return err
 		}
@@ -366,6 +397,9 @@ func runRename(args []string) error {
 		if strings.TrimSpace(newName) == "" {
 			return errors.New("the new name cannot be empty")
 		}
+		if err := requirePresent(d); err != nil {
+			return err
+		}
 		if err := b.Rename(context.Background(), d, newName); err != nil {
 			return err
 		}
@@ -377,6 +411,10 @@ func runRename(args []string) error {
 func runInfo(args []string) error {
 	return withDevice(args, "info", func(b *Bluez, d Device) error {
 		fmt.Printf("%s\n", paint(bold, d.DisplayName()))
+		if d.Path == "" {
+			k, _ := findKnown(d.Address)
+			fmt.Printf("  %s\n", paint(dim, "not in range right now, last seen "+formatLastSeen(k.LastSeen)))
+		}
 		line := func(label, value string) {
 			if value == "" {
 				return
@@ -479,6 +517,11 @@ func withDevice(args []string, purpose string, fn func(*Bluez, Device) error) er
 	pool := b.Devices()
 	d, err := b.Resolve(query, pool)
 	if err != nil {
+		// A remembered device is still a valid target: the caller decides
+		// whether it needs to be found again first.
+		if k, ok := knownForResolve(query); ok {
+			return fn(b, k)
+		}
 		return err
 	}
 	return fn(b, d)
