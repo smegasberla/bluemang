@@ -1,0 +1,172 @@
+# bluemang
+
+A friendly command line for Bluetooth on Linux. No MAC addresses to memorise, no
+`bluetoothctl` menus, no raw D-Bus codes. Just names, numbers and plain English.
+
+```
+$ bluemang
+
+Bluetooth  archlinux 10:A5:1D:7D:F0:E5
+  controller: on · discoverable: no · pairable: yes
+
+      NAME                            ADDRESS             TYPE         STATUS
+  1   G435 Bluetooth Gaming Headset   40:58:99:56:8C:E0   headphones   paired, trusted
+  2   soundcore P31i                  A4:C1:39:41:ED:1A   headphones   paired
+
+  menu      bluemang menu          interactive picker
+  connect   bluemang connect 1     connect device #1
+  scan      bluemang scan          find new devices
+  forget    bluemang forget 1      unpair device #1
+```
+
+## Install
+
+One line, no sudo needed, installs to `~/.local/bin`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/smegasberla/bluemang/main/install.sh | sh
+```
+
+The script downloads the prebuilt binary for your architecture from the latest
+release, and builds from source if Go is available and no release matches.
+
+Prefer to read it first? Same thing, one step at a time:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/smegasberla/bluemang/main/install.sh -o install.sh
+sh install.sh
+```
+
+Install from source with Go:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/smegasberla/bluemang/main/install.sh | PREFIX=/usr/local sh
+```
+
+Or straight from git:
+
+```sh
+git clone https://github.com/smegasberla/bluemang
+cd bluemang
+make install          # into ~/.local/bin
+sudo make install PREFIX=/usr/local
+```
+
+Uninstall:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/smegasberla/bluemang/main/uninstall.sh | sh
+```
+
+## Requirements
+
+- Linux with BlueZ (any modern distro already has it)
+- The `bluetooth` service running: `sudo systemctl enable --now bluetooth`
+- You do **not** need root. Bluemang talks to BlueZ over D-Bus as your user.
+
+If a command fails with "permission denied", your distro is asking for
+polkit approval: accept the desktop prompt, or run the command with `sudo`.
+
+## Everyday use
+
+```sh
+bluemang                    # controller + paired devices
+bluemang list               # paired devices, numbered
+bluemang list --all         # everything BlueZ knows about
+bluemang scan               # look for devices in range for 15s
+bluemang scan 30            # ...for 30s
+bluemang info headphones    # full details on one device
+```
+
+## Connect and disconnect
+
+```sh
+bluemang connect 1                      # by number from the list
+bluemang connect headphones             # by part of the name
+bluemang connect A4:C1                  # by MAC or part of one
+bluemang disconnect 1
+bluemang pair soundcore                 # pair a new device and connect it
+bluemang forget 2                       # unpair; it must be paired again later
+```
+
+When the name matches more than one device, bluemang lists the candidates and
+asks you to use the MAC instead of guessing.
+
+## Manage
+
+```sh
+bluemang trust 1                # reconnect automatically from now on
+bluemang untrust 1              # stop reconnecting automatically
+bluemang block 2                # block the device entirely
+bluemang unblock 2
+bluemang rename 1 "My Headset"  # give it a nickname
+bluemang power off              # turn the radio off
+bluemang power on
+bluemang discoverable on        # let other devices find this computer
+bluemang discoverable off
+```
+
+## Interactive menu
+
+No arguments to remember:
+
+```sh
+bluemang menu
+```
+
+Arrow keys move, `enter` acts, `q` quits. Each device shows the one thing that
+makes sense for it: **Connect** when paired, **Disconnect** when connected,
+**Pair** when in range, plus **Forget** for anything paired.
+
+## Commands at a glance
+
+| Command | What it does |
+| --- | --- |
+| `bluemang` / `status` | controller state and paired devices |
+| `list` / `ls` | paired devices, numbered |
+| `list --all` | include unpaired devices |
+| `scan [seconds]` | discover devices in range |
+| `info <device>` | details for one device |
+| `connect` / `on` | connect a paired device |
+| `disconnect` / `off` | disconnect |
+| `pair` / `add` | pair, trust and connect |
+| `forget` / `unpair` / `rm` | remove the pairing |
+| `trust` / `untrust` | auto reconnect on or off |
+| `block` / `unblock` | block a device |
+| `rename <device> <name>` | set a nickname |
+| `power on\|off` | radio on or off |
+| `discoverable on\|off` | visible to other devices |
+| `menu` / `ui` | interactive picker |
+| `help` | the full list |
+
+## Troubleshooting
+
+**"no bluetooth adapter found"** — the radio is off or blocked.
+`rfkill list` shows it, `rfkill unblock bluetooth` fixes it, then
+`bluemang power on`.
+
+**"cannot talk to the bluetooth service"** — start it:
+`sudo systemctl enable --now bluetooth`.
+
+**"the device refused or was unreachable"** — the device is off, out of range,
+or already connected to another computer.
+
+**Device pairs but never connects** — headphones usually need `bluemang trust`
+once, and sometimes need to be disconnected from the other host they were last
+used with.
+
+## Development
+
+```sh
+make build      # ./bluemang
+make test       # unit tests
+make vet        # go vet
+make install    # ~/.local/bin/bluemang
+```
+
+Layout: `bluez.go` is the BlueZ D-Bus layer, `render.go` the tables and colours,
+`main.go` the commands, `menu.go` the interactive picker.
+
+## License
+
+MIT
