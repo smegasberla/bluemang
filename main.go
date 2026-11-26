@@ -464,10 +464,11 @@ func withDevice(args []string, purpose string, fn func(*Bluez, Device) error) er
 	}
 	defer b.Close()
 
-	if len(args) == 0 {
+	positional := withoutFlags(args)
+	if len(positional) == 0 {
 		return fmt.Errorf("which device do you want to %s? add a number from the list, a name, or a MAC address", purpose)
 	}
-	query := args[0]
+	query := positional[0]
 
 	pool := b.Devices()
 	d, err := b.Resolve(query, pool)
@@ -495,6 +496,19 @@ func onOffWord(on bool) string {
 		return "on"
 	}
 	return "off"
+}
+
+// withoutFlags drops option-like arguments so they can appear anywhere, e.g.
+// "bluemang forget -y 2" and "bluemang forget 2 -y" behave the same.
+func withoutFlags(args []string) []string {
+	var out []string
+	for _, a := range args {
+		if strings.HasPrefix(a, "-") && a != "-" {
+			continue
+		}
+		out = append(out, a)
+	}
+	return out
 }
 
 func hasFlag(args []string, names ...string) bool {

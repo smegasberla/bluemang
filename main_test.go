@@ -325,3 +325,44 @@ func TestConfirmOrCancel(t *testing.T) {
 		})
 	}
 }
+
+func TestWithoutFlags(t *testing.T) {
+	cases := []struct {
+		in   []string
+		want []string
+	}{
+		{[]string{"-y", "2"}, []string{"2"}},
+		{[]string{"2", "-y"}, []string{"2"}},
+		{[]string{"--yes", "headphones"}, []string{"headphones"}},
+		{[]string{"headphones"}, []string{"headphones"}},
+		{[]string{"-"}, []string{"-"}},
+		{nil, []string{}},
+	}
+	for _, c := range cases {
+		got := withoutFlags(c.in)
+		if len(got) != len(c.want) {
+			t.Errorf("withoutFlags(%v) = %v, want %v", c.in, got, c.want)
+			continue
+		}
+		for i := range got {
+			if got[i] != c.want[i] {
+				t.Errorf("withoutFlags(%v) = %v, want %v", c.in, got, c.want)
+				break
+			}
+		}
+	}
+}
+
+func TestForgetFlagAnywhere(t *testing.T) {
+	withTempCache(t)
+	saveNumbering([]Device{{Address: "BB:11:22:33:44:55"}})
+	b := &Bluez{}
+	for _, args := range [][]string{{"-y", "1"}, {"1", "-y"}, {"--yes", "1"}} {
+		if got := withoutFlags(args); len(got) != 1 || got[0] != "1" {
+			t.Fatalf("withoutFlags(%v) = %v", args, got)
+		}
+		if d, err := b.Resolve("1", []Device{{Address: "BB:11:22:33:44:55"}}); err != nil || d.Address == "" {
+			t.Fatalf("number should still resolve with %v: %v", args, err)
+		}
+	}
+}

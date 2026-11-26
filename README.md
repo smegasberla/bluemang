@@ -125,6 +125,9 @@ makes sense for it: **Connect** when paired, **Disconnect** when connected,
 **Pair** when in range, plus **Forget** for anything paired. Forgetting asks for
 a second `enter`, so a stray keypress cannot unpair anything.
 
+Options can go anywhere: `bluemang forget -y 2` and `bluemang forget 2 -y` are
+the same.
+
 ## Commands at a glance
 
 | Command | What it does |
