@@ -77,6 +77,8 @@ type menuItem struct {
 	detail   string
 	action   func() error
 	okNotice string
+	// confirm marks a destructive entry: selecting it asks once more first.
+	confirm bool
 }
 
 // buildMenu returns the entries for the current bluetooth state. It is called
@@ -116,6 +118,7 @@ func buildMenu(b *Bluez) (Adapter, []menuItem) {
 				label:    "Forget " + name,
 				detail:   "unpair " + d.Address,
 				okNotice: name + " forgotten",
+				confirm:  true,
 				action:   func() error { return b.Forget(context.Background(), d) },
 			})
 		}
@@ -175,6 +178,7 @@ func runMenu() error {
 	cursor := 0
 	notice := ""
 	noticeColor := green
+	pending := ""
 
 	draw := func() {
 		_ = b.Refresh()
@@ -206,7 +210,11 @@ func runMenu() error {
 		if notice != "" {
 			fmt.Fprintf(&sb, "  %s\n\n", paint(noticeColor, notice))
 		}
-		fmt.Fprint(&sb, paint(dim, "  ↑ ↓ move   enter select   q quit"))
+		if pending != "" {
+			fmt.Fprintf(&sb, "  %s", paint(yellow, pending))
+		} else {
+			fmt.Fprint(&sb, paint(dim, "  ↑ ↓ move   enter select   q quit"))
+		}
 		fmt.Print(sb.String())
 	}
 
@@ -216,6 +224,9 @@ func runMenu() error {
 		if err != nil {
 			fmt.Print("\033[2J\033[H")
 			return nil
+		}
+		if pending != "" && key != "enter" {
+			pending = ""
 		}
 		switch key {
 		case "q", "esc", "ctrl-c":
@@ -244,6 +255,11 @@ func runMenu() error {
 			fmt.Print("\033[2J\033[H")
 			return nil
 		}
+		if it.confirm && pending == "" {
+			pending = "press enter again to confirm, any other key cancels"
+			continue
+		}
+		pending = ""
 		noticeColor = green
 		notice = "working, please wait..."
 		draw()

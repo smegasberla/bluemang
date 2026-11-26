@@ -117,7 +117,8 @@ bluemang menu
 
 Arrow keys move, `enter` acts, `q` quits. Each device shows the one thing that
 makes sense for it: **Connect** when paired, **Disconnect** when connected,
-**Pair** when in range, plus **Forget** for anything paired.
+**Pair** when in range, plus **Forget** for anything paired. Forgetting asks for
+a second `enter`, so a stray keypress cannot unpair anything.
 
 ## Commands at a glance
 
