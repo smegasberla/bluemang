@@ -89,3 +89,28 @@ func TestQuitHasNoAction(t *testing.T) {
 		}
 	}
 }
+
+func TestPairedDeviceOffersFix(t *testing.T) {
+	items := menuItemsForDevicesTest([]Device{
+		{Address: "AA:BB:CC:DD:EE:01", Alias: "Earbuds", Paired: true},
+		{Address: "AA:BB:CC:DD:EE:03", Alias: "New Speaker"},
+	})
+	found := false
+	for _, it := range items {
+		if it.label == "Fix Earbuds" {
+			found = true
+			if it.action == nil {
+				t.Error("Fix should do something")
+			}
+			if it.confirm {
+				t.Error("Fix should not need confirmation, it changes no pairing")
+			}
+		}
+		if it.label == "Fix New Speaker" {
+			t.Error("an unpaired device has no audio card to fix")
+		}
+	}
+	if !found {
+		t.Error("paired devices should offer Fix")
+	}
+}

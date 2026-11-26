@@ -121,6 +121,12 @@ func deviceMenuItems(b *Bluez, devices []Device) []menuItem {
 		}
 		if d.Paired || d.Bonded {
 			items = append(items, menuItem{
+				label:    "Fix " + name,
+				detail:   "no sound or crackling? reset the audio side",
+				okNotice: name + " repaired, try playing something",
+				action:   func() error { return fixDevice(b, d) },
+			})
+			items = append(items, menuItem{
 				label:    "Forget " + name,
 				detail:   "unpair " + d.Address,
 				okNotice: name + " forgotten",

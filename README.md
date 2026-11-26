@@ -128,6 +128,31 @@ a second `enter`, so a stray keypress cannot unpair anything.
 Options can go anywhere: `bluemang forget -y 2` and `bluemang forget 2 -y` are
 the same.
 
+## When sound stops working
+
+This is the classic earbud problem: the soundcore P31i and friends connect, show
+up as paired, and then play nothing, play out of one ear, or leave the microphone
+on the laptop. Reconnecting does not help, because BlueZ is happy and the audio
+server is the one stuck: the card keeps the profile it had before, and the
+device is no longer the default output.
+
+```sh
+bluemang fix 1                  # disconnect, reset the audio card, reconnect, route sound
+bluemang fix soundcore          # same, by name
+```
+
+What it does, in order:
+
+1. disconnects so the audio card can be changed at all
+2. takes the card off its profile and puts it back on **a2dp-sink**, or
+   **headset-head-unit** if that is all the device offers
+3. reconnects, which also rebuilds the AVRCP and hands-free links
+4. makes the device the default output and unmutes it
+
+`bluemang fix` is also in the menu, next to Forget. If the headphones still do
+not come back, `bluemang forget <device>` and `bluemang pair <device>` is the
+next step; that one asks for confirmation because the pairing is lost.
+
 ## Commands at a glance
 
 | Command | What it does |
@@ -146,6 +171,7 @@ the same.
 | `rename <device> <name>` | set a nickname |
 | `power on\|off` | radio on or off |
 | `discoverable on\|off` | visible to other devices |
+| `fix` / `repair` / `reset` | reconnect and reset the audio side |
 | `menu` / `ui` | interactive picker |
 | `help` | the full list |
 

@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-const version = "1.2.1"
+const version = "1.3.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -64,6 +64,8 @@ func dispatch(cmd string, args []string) error {
 		return runRename(args)
 	case "info", "show":
 		return runInfo(args)
+	case "fix", "repair", "reset":
+		return runFix(args)
 	case "power":
 		return runPower(args)
 	case "discoverable", "pairing":
@@ -95,6 +97,10 @@ func printHelp() {
 	fmt.Println("  bluemang pair <device>          pair and connect a new device")
 	fmt.Println("  bluemang forget <device>        forget it, it will need pairing again")
 	fmt.Println("  bluemang forget <device> -y     same, without the confirmation")
+	fmt.Println()
+	fmt.Printf("%s\n", paint(bold, "When sound stops working"))
+	fmt.Println("  bluemang fix <device>           re-pair the audio side and reconnect")
+	fmt.Println(paint(dim, "                                  the one to try when earbuds connect but play nothing"))
 	fmt.Println()
 	fmt.Printf("%s\n", paint(bold, "Manage"))
 	fmt.Println("  bluemang trust <device>         auto reconnect without asking")
