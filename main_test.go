@@ -1,11 +1,32 @@
 package main
 
 import (
+	"os"
 	"strings"
 	"testing"
 
 	"github.com/godbus/dbus/v5"
 )
+
+// withStdin replaces os.Stdin for the duration of fn.
+func withStdin(t *testing.T, input string, fn func()) {
+	t.Helper()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.WriteString(input); err != nil {
+		t.Fatal(err)
+	}
+	_ = w.Close()
+	old := os.Stdin
+	os.Stdin = r
+	defer func() {
+		os.Stdin = old
+		_ = r.Close()
+	}()
+	fn()
+}
 
 func sample() []Device {
 	return []Device{
@@ -278,5 +299,29 @@ func TestVariantHelpers(t *testing.T) {
 	}
 	if vBool(props, "Wrong") {
 		t.Error("wrong type should give false")
+	}
+}
+
+func TestConfirmOrCancel(t *testing.T) {
+	cases := map[string]error{
+		"y\n":     nil,
+		"yes\n":   nil,
+		"Y\n":     nil,
+		" YES \n": nil,
+		"n\n":     errCancelled,
+		"\n":      errCancelled,
+		"nope\n":  errCancelled,
+		"":        errCancelled,
+	}
+	for input, want := range cases {
+		withStdin(t, input, func() {
+			got := confirmOrCancel("Forget it?")
+			if want == nil && got != nil {
+				t.Errorf("input %q cancelled, want accepted", input)
+			}
+			if want != nil && got == nil {
+				t.Errorf("input %q was accepted, want cancelled", input)
+			}
+		})
 	}
 }

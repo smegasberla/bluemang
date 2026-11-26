@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -10,7 +11,7 @@ import (
 	"time"
 )
 
-const version = "1.1.0"
+const version = "1.2.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -22,7 +23,12 @@ func main() {
 	cmd := os.Args[1]
 	args := os.Args[2:]
 
-	if err := dispatch(cmd, args); err != nil {
+	err := dispatch(cmd, args)
+	if errors.Is(err, errCancelled) {
+		fmt.Println("Cancelled.")
+		return
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, paint(red, "error:")+" "+err.Error())
 		os.Exit(1)
 	}
@@ -88,6 +94,7 @@ func printHelp() {
 	fmt.Println("  bluemang disconnect <device>    disconnect")
 	fmt.Println("  bluemang pair <device>          pair and connect a new device")
 	fmt.Println("  bluemang forget <device>        forget it, it will need pairing again")
+	fmt.Println("  bluemang forget <device> -y     same, without the confirmation")
 	fmt.Println()
 	fmt.Printf("%s\n", paint(bold, "Manage"))
 	fmt.Println("  bluemang trust <device>         auto reconnect without asking")
@@ -275,8 +282,37 @@ func runPair(args []string) error {
 	})
 }
 
+// errCancelled reports that the user said no at a confirmation prompt.
+var errCancelled = errors.New("cancelled")
+
+// confirmOrCancel asks a yes/no question on the terminal. Anything but an
+// explicit yes cancels, which is the safe default for destructive commands.
+func confirmOrCancel(question string) error {
+	fmt.Printf("%s [y/N] ", question)
+	reader := bufio.NewReader(os.Stdin)
+	answer, err := reader.ReadString('\n')
+	if err != nil && answer == "" {
+		return errCancelled
+	}
+	switch strings.ToLower(strings.TrimSpace(answer)) {
+	case "y", "yes":
+		return nil
+	}
+	return errCancelled
+}
+
 func runForget(args []string) error {
+	skipPrompt := hasFlag(args, "--yes", "-y", "yes")
 	return withDevice(args, "forget", func(b *Bluez, d Device) error {
+		if !d.Paired && !d.Bonded {
+			return fmt.Errorf("%s is not paired, so there is nothing to forget", emph(d.DisplayName()))
+		}
+		if !skipPrompt && isTerminal(os.Stdin) {
+			question := fmt.Sprintf("Forget %s? You will have to pair it again.", emph(d.DisplayName()))
+			if err := confirmOrCancel(question); err != nil {
+				return err
+			}
+		}
 		fmt.Printf("Forgetting %s...", emph(d.DisplayName()))
 		if err := b.Forget(context.Background(), d); err != nil {
 			return err

@@ -87,7 +87,8 @@ bluemang connect headphones             # by part of the name
 bluemang connect A4:C1                  # by MAC or part of one
 bluemang disconnect 1
 bluemang pair soundcore                 # pair a new device and connect it
-bluemang forget 2                       # unpair; it must be paired again later
+bluemang forget 2                       # unpair, asks first
+bluemang forget 2 -y                    # unpair without asking
 ```
 
 When the name matches more than one device, bluemang lists the candidates and
@@ -136,7 +137,7 @@ a second `enter`, so a stray keypress cannot unpair anything.
 | `connect` / `on` | connect a paired device |
 | `disconnect` / `off` | disconnect |
 | `pair` / `add` | pair, trust and connect |
-| `forget` / `unpair` / `rm` | remove the pairing |
+| `forget` / `unpair` / `rm` | remove the pairing (asks first, `-y` skips) |
 | `trust` / `untrust` | auto reconnect on or off |
 | `block` / `unblock` | block a device |
 | `rename <device> <name>` | set a nickname |
