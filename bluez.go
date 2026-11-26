@@ -36,13 +36,6 @@ type Adapter struct {
 	Pairable     bool
 }
 
-func (a Adapter) Label() string {
-	if a.Address == "" {
-		return a.Name
-	}
-	return a.Name + " (" + a.Address + ")"
-}
-
 type Device struct {
 	Path       dbus.ObjectPath
 	Adapter    dbus.ObjectPath
@@ -209,11 +202,6 @@ func (b *Bluez) Devices() []Device {
 			if v, ok := rssi.Value().(int16); ok {
 				d.RSSI = int(v)
 				d.HasRSSI = true
-			}
-		}
-		if class, ok := props["Class"]; ok {
-			if v, ok := class.Value().(uint32); ok {
-				d.Class = v
 			}
 		}
 		if batt, ok := ifaces[batteryIface]; ok {
