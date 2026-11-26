@@ -468,7 +468,10 @@ func (b *Bluez) Scan(ctx context.Context, duration time.Duration) error {
 }
 
 func (b *Bluez) registerAgent(ctx context.Context) error {
-	if err := b.conn.Export(agent{}, dbus.ObjectPath(agentObjectPath), agentIface); err != nil {
+	// Export fails when the path is already exported from an earlier pairing in
+	// the same process, which is fine: the agent is still there.
+	if err := b.conn.Export(agent{}, dbus.ObjectPath(agentObjectPath), agentIface); err != nil &&
+		!strings.Contains(err.Error(), "already exists") {
 		return fmt.Errorf("cannot expose pairing agent: %v", err)
 	}
 	obj := b.conn.Object(bluezService, "/org/bluez")
