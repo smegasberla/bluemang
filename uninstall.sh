@@ -5,7 +5,13 @@ set -eu
 BIN="bluemang"
 removed=0
 
-for dir in "$HOME/.local/bin" "/usr/local/bin" "/usr/bin"; do
+if [ -n "${PREFIX:-}" ]; then
+  dirs="$PREFIX/bin"
+else
+  dirs="$HOME/.local/bin /usr/local/bin /usr/bin"
+fi
+
+for dir in $dirs; do
   if [ -f "$dir/$BIN" ]; then
     if rm -f "$dir/$BIN" 2>/dev/null; then
       echo "Removed $dir/$BIN"

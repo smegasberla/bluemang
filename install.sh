@@ -36,11 +36,7 @@ OS=$(uname -s)
 [ "$OS" = "Linux" ] || die "bluemang only runs on Linux (found $OS)"
 ARCH=$(detect_arch)
 
-if [ -w /usr/local/bin ] && [ "${PREFIX}" = "$HOME/.local" ]; then
-  BINDIR="/usr/local/bin"
-else
-  BINDIR="$PREFIX/bin"
-fi
+BINDIR="$PREFIX/bin"
 mkdir -p "$BINDIR"
 
 TMPDIR=$(mktemp -d)

@@ -37,10 +37,11 @@ curl -fsSL https://raw.githubusercontent.com/smegasberla/bluemang/main/install.s
 sh install.sh
 ```
 
-Install from source with Go:
+Install system-wide instead of per-user:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/smegasberla/bluemang/main/install.sh | PREFIX=/usr/local sh
+curl -fsSL https://raw.githubusercontent.com/smegasberla/bluemang/main/install.sh -o install.sh
+sudo PREFIX=/usr/local sh install.sh
 ```
 
 Or straight from git:
